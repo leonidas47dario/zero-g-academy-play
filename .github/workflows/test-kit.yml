@@ -27,9 +27,9 @@ jobs:
           $env:ZGA_YES = '1'; $env:ZGA_NO_OPEN = '1'; $env:ZGA_PORT = '4170'; $env:ZGA_FOLDER = "$env:RUNNER_TEMP\home"
           $env:CLAUDE_CONFIG_DIR = "$env:RUNNER_TEMP\claude-config"; $env:ANTHROPIC_BASE_URL = 'http://127.0.0.1:4556'; $env:ANTHROPIC_AUTH_TOKEN = 'local-test'
           $env:DISABLE_AUTOUPDATER = '1'; $env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
-          Start-Process cmd.exe -ArgumentList '/c', "`"$env:RUNNER_TEMP\kit\zero-g-academy\Start Zero-G Academy (Windows).cmd`" > `"$env:RUNNER_TEMP\server.log`" 2>&1"
+          Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$env:RUNNER_TEMP\kit\zero-g-academy\live\windows\play.ps1`"" -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server-err.log"
           for ($i = 0; $i -lt 90; $i++) { if ((Test-Path "$env:RUNNER_TEMP\server.log") -and (Select-String -Path "$env:RUNNER_TEMP\server.log" -Pattern 'http://127' -Quiet)) { break }; Start-Sleep 1 }
-          Get-Content "$env:RUNNER_TEMP\server.log"
+          Get-Content "$env:RUNNER_TEMP\server.log", "$env:RUNNER_TEMP\server-err.log" -ErrorAction SilentlyContinue
       - name: Test the game's server like the page does
         shell: pwsh
         run: |
@@ -38,7 +38,15 @@ jobs:
       - name: Show the logs
         if: always()
         shell: pwsh
-        run: Get-Content "$env:RUNNER_TEMP\server.log" -ErrorAction SilentlyContinue
+        run: Get-Content "$env:RUNNER_TEMP\server.log", "$env:RUNNER_TEMP\server-err.log", "$env:RUNNER_TEMP\model.log" -ErrorAction SilentlyContinue
+      - name: The one line from the site, in Windows PowerShell
+        shell: powershell
+        env: { ZGA_YES: '1', ZGA_CHECK: '1' }
+        run: irm https://leonidas47dario.github.io/zero-g-academy-play/get.ps1 | iex
+      - name: The one line from the site, in PowerShell 7
+        shell: pwsh
+        env: { ZGA_YES: '1', ZGA_CHECK: '1' }
+        run: irm https://leonidas47dario.github.io/zero-g-academy-play/get.ps1 | iex
 
   mac:
     runs-on: macos-latest
@@ -58,3 +66,5 @@ jobs:
           cat "$RUNNER_TEMP/server.log"
       - name: Test the game's server like the page does
         run: /usr/bin/ruby tests/kit_test.rb "$(grep -o 'http://127[^ ]*' "$RUNNER_TEMP/server.log" | head -1)" "$RUNNER_TEMP/home"
+      - name: The one line from the site
+        run: curl -fsSL https://leonidas47dario.github.io/zero-g-academy-play/get.sh | ZGA_YES=1 ZGA_CHECK=1 sh
