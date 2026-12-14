@@ -760,6 +760,7 @@ ZGA.report = (function () {
 
   /* ================================================================ the log: what happened in the game, no personal data */
   R.note = function (kind, data) {
+    if (kind === 'view') R.at = (String(data).match(/^mission (\S+)/) || [])[1] || ''; // the mission on screen: the address does not always say it
     log.push({ s: Math.round((Date.now() - t0) / 1000), kind, data: clip(typeof data === 'string' ? data : JSON.stringify(data || ''), 300) });
     if (log.length > MAX_LOG) log.shift();
   };
@@ -831,7 +832,7 @@ ZGA.report = (function () {
       browser: br.replace('Version', 'Safari'), screen: window.innerWidth + 'x' + window.innerHeight,
       page: location.origin + location.pathname + location.hash, // never the query: the local link carries a key
       view: document.body.dataset.view || '',
-      mission: (location.hash || '').replace('#', ''),
+      mission: (document.body.dataset.view === 'mission' && R.at) || (/^#\d+\.\d+$/.test(location.hash) ? location.hash.slice(1) : ''),
     };
   }
   /** Your own terminal's last lines, in Live Mode, only if you tick the box. */
@@ -858,9 +859,10 @@ ZGA.report = (function () {
       return { kind, text: text.value.trim().slice(0, 2000), where: info, log: withLog.checked ? log.slice() : [], terminal: withTerm.checked ? term : '', shot: withShot.checked && shot ? (full ? shot : '(picture, ' + Math.round(shot.length / 1365) + ' KB)') : '' };
     }
     [text, withShot, withLog, withTerm].forEach((el) => el.addEventListener('input', fill)); fill();
+    let failed = false;
     const send = async () => {
       const data = build(true);
-      if (!R.endpoint) { save(data); status.textContent = 'Saved as a file. Send it to the people who run this game.'; return true; }
+      if (!R.endpoint || failed) { save(data); status.textContent = 'Saved as a file. Send it to the people who run this game.'; return true; }
       status.textContent = 'Sending...';
       try {
         const r = await fetch(R.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
@@ -868,7 +870,12 @@ ZGA.report = (function () {
         if (!r.ok) throw new Error(j.error || 'The report service said no (' + r.status + ').');
         R.note('report', 'sent #' + (j.number || '?'));
         return true;
-      } catch (e) { status.textContent = (e.message || 'Could not send.') + ' You can save it as a file instead.'; return false; }
+      } catch (e) {
+        failed = true; // the button now saves the report instead
+        const b = status.closest('.dialog') && status.closest('.dialog').querySelector('.dialog-actions .primary'); if (b) b.textContent = 'Save as a file';
+        status.textContent = (e instanceof TypeError ? 'The report could not reach the game\'s report service. A browser add-on may be blocking it, or you are offline.' : e.message || 'Could not send.') + ' Press Save as a file to keep it.';
+        return false;
+      }
     };
     const close = modal('Report a problem', [
       h('p', {}, 'Thank you. This goes to the people who build the game. You see everything that is sent.'),
@@ -6625,7 +6632,9 @@ ZGA.live = (function () {
     const modeTimer = setInterval(() => { if (dead()) return clearInterval(modeTimer); if (st.claude && !shifting) syncMode();
       if (st.bgAsk && !asking && (st.view || st.claude) && term.menu()) { const e = st.bgAsk; st.bgAsk = null; ask(e); }
       if (!asking && !asks.length && st.claude && !st.bgAsk && term.menu() && /do you want to (proceed\?|allow claude)/i.test(term.tail(12))) { const e = ++orphan > 3 && fromScreen(); if (e) { orphan = 0; ask(e); } } else orphan = 0;
-      const p = ph(); if (!p.see || st.saw || st.advancing) return; const hit = p.see.test(term.lines().join('\n'));
+      const p = ph(); if (!p.see || st.advancing) return; const scr = term.lines().join('\n'), hit = p.see.test(scr);
+      if (st.saw) { const key = hit ? (scr.match(new RegExp(p.see.source, 'gi')) || []).join('|') : ''; if (st.sawKey == null) st.sawKey = key; if (key === st.sawKey) return; st.saw = false; } // new words on the screen: look again
+      st.sawKey = null;
       if (st.stale) { st.stale = hit; return; } if (hit) { st.saw = true; setTimeout(() => check('see'), 1100); } }, 400);
 
     return { start, send, command, stance, cycle, interrupt, skip, desk: () => post('/api/desk', {}), restore: (f) => post('/api/put', { files: f }), get working() { return st.working; }, get files() { return ses.files; }, get claude() { return st.claude; }, term,
@@ -6826,10 +6835,16 @@ ZGA.live = (function () {
       { objective: 'Make a rule the whole team gets.', hint: m.phases[1].hint, hand: last(m, 1), nova: ['Saved, on this computer, for this folder.'].concat(m.phases[1].nova),
         check: (c) => c.why === 'stop' && (/unsubscribe/i.test(c.files['CLAUDE.md'] || '') ? true : c.turn && c.turn.memory ? { mistake: true, say: 'That note stays on your computer. Your teammates\' Claude would never see it. Team rules go in CLAUDE.md.' } : { say: 'The rule is not in CLAUDE.md yet. Play Add to CLAUDE.md and approve the edit.' }) },
       { objective: 'Open the memory list and find the file for rules in every project.', hint: 'Play Memory Files. "User instructions" apply to all your projects.', hand: ['cMemory', 'cInit', 'cContext'],
-        nova: ['One more. You always want plain English, in every project you ever open. Play Memory Files and see where that would go.'], see: /User instructions[\s\S]*Project instructions/i,
-        check: (c) => c.why === 'see' },
+        nova: ['One more. You always want plain English, in every project you ever open. Play Memory Files and see where that would go.'],
+        // the list's look depends on the account (signed-in accounts get more entries), so also count the file it opens
+        see: /User instructions|Opened\s+\S*CLAUDE\.md/i,
+        check: (c) => {
+          if (c.why !== 'see') return null;
+          if (/User instructions/i.test(c.screen) || /Opened\s+\S*\.claude[\\/]CLAUDE\.md/i.test(c.screen)) return true;
+          return { say: 'That is this project\'s CLAUDE.md, for this folder only. Play Memory Files again and pick "User instructions": it opens ~/.claude/CLAUDE.md, the file for every project.' };
+        } },
     ],
-    learned: [['"User instructions" is the one.', 'Rules there apply to all your projects. "Project instructions" is this folder\'s CLAUDE.md. Press Enter on one to open it, or Esc to leave.'], m.learned[0], m.learned[1]],
+    learned: [['"User instructions" is the one.', 'Rules there apply to all your projects. The file is often empty until you add something. "Project instructions" is this folder\'s CLAUDE.md. Press Enter on one to open it, or Esc to leave.'], m.learned[0], m.learned[1]],
   });
 
   put['2.4'] = (m) => {
