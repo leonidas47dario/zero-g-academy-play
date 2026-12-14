@@ -202,7 +202,7 @@ ready = ws.wait(90) do
     last = Time.now
     # with hooks in the folder, Claude Code starts on "No, exit": the game tells players to press the down arrow too
     # (Windows' console only repaints what changed, so remember the down arrow rather than reread it)
-    pick = plain.(ws.since(m2)).scan(/❯\s*(No, exit|Yes, I trust)/).flatten.last
+    pick = plain.(ws.since(m2)).scan(/[❯›>]\s*(No, exit|Yes, I trust)/).flatten.last
     if pick == 'No, exit' && !went_down then ws.type("\e[B"); went_down = true
     else ws.type("\r"); went_down = false; m2 = ws.mark
     end

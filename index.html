@@ -6194,11 +6194,11 @@ ZGA.live = (function () {
     });
     return best;
   };
-  /** A list without numbers: ❯ marks the choice Enter would take. */
+  /** A list without numbers: ❯ marks the choice Enter would take (> in a Windows console). */
   P.choices = function () {
-    const rows = this.lines(); let at = -1; rows.forEach((l, i) => { if (/^\s+❯\s+\S/.test(l)) at = i; });
+    const rows = this.lines(); let at = -1; rows.forEach((l, i) => { if (/^\s+[❯›>]\s+\S/.test(l)) at = i; });
     if (at < 0) return null;
-    const col = rows[at].search(/❯/) + 2, fits = (l) => l && !l.slice(0, col).trim() && /\S/.test(l[col] || ''); let a = at, b = at;
+    const col = rows[at].search(/[❯›>]/) + 2, fits = (l) => l && !l.slice(0, col).trim() && /\S/.test(l[col] || ''); let a = at, b = at;
     while (a > 0 && fits(rows[a - 1])) a--; while (b < rows.length - 1 && fits(rows[b + 1])) b++;
     return b > a ? { options: rows.slice(a, b + 1).map((l) => l.slice(col).trim()), at: at - a, arrows: true } : null;
   };
