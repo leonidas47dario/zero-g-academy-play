@@ -195,13 +195,14 @@ last = Time.now - 10
 went_down = false
 m2 = m
 ready = ws.wait(90) do
-  t = ws.since(m).chars.last(8000).join
+  plain = ->(x) { x.to_s.gsub(/\e\[[0-9;?]*[A-Za-z]/, ' ') } # Windows' console moves the cursor instead of writing spaces
+  t = plain.(ws.since(m).chars.last(8000).join)
   # a question on screen (trust this folder, pick a theme, press Enter): answer it with Enter, again if it stays
   if t =~ /trust (this|the files in this) folder|Quick safety check|Accessing workspace|Choose the text style|Dark mode|Press Enter to continue|Security notes|Syntax theme/i && Time.now - last > 2
     last = Time.now
     # with hooks in the folder, Claude Code starts on "No, exit": the game tells players to press the down arrow too
     # (Windows' console only repaints what changed, so remember the down arrow rather than reread it)
-    pick = ws.since(m2).scan(/❯\s*(No, exit|Yes, I trust)/).flatten.last
+    pick = plain.(ws.since(m2)).scan(/❯\s*(No, exit|Yes, I trust)/).flatten.last
     if pick == 'No, exit' && !went_down then ws.type("\e[B"); went_down = true
     else ws.type("\r"); went_down = false; m2 = ws.mark
     end

@@ -32,11 +32,16 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\server.log", "$env:RUNNER_TEMP\server-err.log" -ErrorAction SilentlyContinue
           # Windows runners end a step's processes with the step: the test runs here, next to the server
           $link = (Select-String -Path "$env:RUNNER_TEMP\server.log" -Pattern 'http://127\S+').Matches[0].Value
+          $env:ZGA_SCREEN = "$env:RUNNER_TEMP\screen.txt"
           ruby tests/kit_test.rb $link "$env:RUNNER_TEMP\home"
       - name: Show the logs
         if: always()
         shell: pwsh
         run: Get-Content "$env:RUNNER_TEMP\server.log", "$env:RUNNER_TEMP\server-err.log", "$env:RUNNER_TEMP\model.log" -ErrorAction SilentlyContinue
+      - name: Keep what the terminal showed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-screen, path: '${{ runner.temp }}/screen.txt', if-no-files-found: ignore }
       - name: The one line from the site, in Windows PowerShell
         shell: powershell
         env: { ZGA_YES: '1', ZGA_CHECK: '1' }
