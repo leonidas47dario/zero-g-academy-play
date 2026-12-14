@@ -1,0 +1,60 @@
+# Tests the Live Mode download on a fresh Windows and a fresh Mac: the launcher's checks, Anthropic's official
+# Claude Code installer, the game's server, and the terminal, files and hooks the way the game's page uses them.
+# A stand-in model answers instead of a real account, so no key or plan is needed.
+name: Test the download
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the download
+        shell: pwsh
+        run: Expand-Archive zero-g-academy.zip -DestinationPath "$env:RUNNER_TEMP\kit"
+      - name: Launcher checks this computer and installs Claude Code
+        shell: cmd
+        env: { ZGA_YES: '1', ZGA_CHECK: '1' }
+        run: call "%RUNNER_TEMP%\kit\zero-g-academy\Start Zero-G Academy (Windows).cmd"
+      - name: Start the stand-in model and the game
+        shell: pwsh
+        run: |
+          Start-Process ruby -ArgumentList 'tests/stand_in_model.rb', '4556' -RedirectStandardOutput "$env:RUNNER_TEMP\model.log"
+          $env:ZGA_YES = '1'; $env:ZGA_NO_OPEN = '1'; $env:ZGA_PORT = '4170'; $env:ZGA_FOLDER = "$env:RUNNER_TEMP\home"
+          $env:CLAUDE_CONFIG_DIR = "$env:RUNNER_TEMP\claude-config"; $env:ANTHROPIC_BASE_URL = 'http://127.0.0.1:4556'; $env:ANTHROPIC_AUTH_TOKEN = 'local-test'
+          $env:DISABLE_AUTOUPDATER = '1'; $env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
+          Start-Process cmd.exe -ArgumentList '/c', "`"$env:RUNNER_TEMP\kit\zero-g-academy\Start Zero-G Academy (Windows).cmd`" > `"$env:RUNNER_TEMP\server.log`" 2>&1"
+          for ($i = 0; $i -lt 90; $i++) { if ((Test-Path "$env:RUNNER_TEMP\server.log") -and (Select-String -Path "$env:RUNNER_TEMP\server.log" -Pattern 'http://127' -Quiet)) { break }; Start-Sleep 1 }
+          Get-Content "$env:RUNNER_TEMP\server.log"
+      - name: Test the game's server like the page does
+        shell: pwsh
+        run: |
+          $link = (Select-String -Path "$env:RUNNER_TEMP\server.log" -Pattern 'http://127\S+').Matches[0].Value
+          ruby tests/kit_test.rb $link "$env:RUNNER_TEMP\home"
+      - name: Show the logs
+        if: always()
+        shell: pwsh
+        run: Get-Content "$env:RUNNER_TEMP\server.log" -ErrorAction SilentlyContinue
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the download
+        run: unzip -q zero-g-academy.zip -d "$RUNNER_TEMP/kit"
+      - name: Launcher checks this computer and installs Claude Code
+        run: ZGA_YES=1 sh "$RUNNER_TEMP/kit/zero-g-academy/Start Zero-G Academy (Mac).command" --check
+      - name: Start the stand-in model and the game
+        run: |
+          (/usr/bin/ruby tests/stand_in_model.rb 4556 > "$RUNNER_TEMP/model.log" 2>&1 &)
+          (CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude-config" ANTHROPIC_BASE_URL=http://127.0.0.1:4556 ANTHROPIC_AUTH_TOKEN=local-test DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 SHELL=/bin/zsh \
+            ZGA_YES=1 sh "$RUNNER_TEMP/kit/zero-g-academy/Start Zero-G Academy (Mac).command" --no-open --port 4170 --folder "$RUNNER_TEMP/home" > "$RUNNER_TEMP/server.log" 2>&1 &)
+          for i in $(seq 60); do grep -q 'http://127' "$RUNNER_TEMP/server.log" 2>/dev/null && break; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"
+      - name: Test the game's server like the page does
+        run: /usr/bin/ruby tests/kit_test.rb "$(grep -o 'http://127[^ ]*' "$RUNNER_TEMP/server.log" | head -1)" "$RUNNER_TEMP/home"
