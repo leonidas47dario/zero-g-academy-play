@@ -150,7 +150,7 @@ check('the hooks report to this server', settings.dig('hooks', 'Stop', 0, 'hooks
 File.write(File.join(WORKDIR, 'mine.txt'), "something the player made\n")
 r = http('POST', '/api/mission', head: C, body: { id: '4.5', files: { 'store-plan.md' => "# Plan\n" }, setup: ['ideas'] })
 check('the next mission starts clean', r.code == '200' && !File.exist?(File.join(WORKDIR, PROG)) && File.file?(File.join(WORKDIR, 'store-plan.md')), r.body)
-check('what the player made moved to the archive', Dir.glob(File.join(HOMEDIR, 'archive', '*', 'mine.txt')).any?)
+check('what the player made moved to the archive', Dir.glob(File.join(HOMEDIR.tr('\\', '/'), 'archive', '*', 'mine.txt')).any?)
 check('the online copy is gone again', !File.exist?(online))
 check('a second folder for /add-dir exists', File.file?(File.join(HOMEDIR, 'store-ideas', 'window-1.txt')))
 check('a file name outside the folder is refused', http('POST', '/api/put', head: C, body: { files: { '../x.txt' => 'no' } }).code == '409')
@@ -192,14 +192,19 @@ check('hook paths use forward slashes', e['cwd'].to_s.include?('/') && !e['cwd']
 m = ws.mark
 ws.type("claude\r")
 last = Time.now - 10
+went_down = false
+m2 = m
 ready = ws.wait(90) do
-  t = ws.since(m).chars.last(1500).join
+  t = ws.since(m).chars.last(8000).join
   # a question on screen (trust this folder, pick a theme, press Enter): answer it with Enter, again if it stays
-  if t =~ /trust (this|the files in this) folder|Quick safety check|Accessing workspace|Choose the text style|Dark mode|Press Enter to continue|Security notes/i && Time.now - last > 2
+  if t =~ /trust (this|the files in this) folder|Quick safety check|Accessing workspace|Choose the text style|Dark mode|Press Enter to continue|Security notes|Syntax theme/i && Time.now - last > 2
     last = Time.now
     # with hooks in the folder, Claude Code starts on "No, exit": the game tells players to press the down arrow too
-    pick = t.scan(/❯\s*(No, exit|Yes, I trust)/).flatten.last
-    ws.type(pick == 'No, exit' ? "\e[B" : "\r")
+    # (Windows' console only repaints what changed, so remember the down arrow rather than reread it)
+    pick = ws.since(m2).scan(/❯\s*(No, exit|Yes, I trust)/).flatten.last
+    if pick == 'No, exit' && !went_down then ws.type("\e[B"); went_down = true
+    else ws.type("\r"); went_down = false; m2 = ws.mark
+    end
   end
   ws.of('status').any?
 end
