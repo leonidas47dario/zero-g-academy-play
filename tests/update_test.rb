@@ -40,7 +40,7 @@ end
 
 def unzip(to)
   zip = File.join(SITE, 'zero-g-academy.zip')
-  ok = WIN ? system('powershell.exe', '-NoProfile', '-Command', "Expand-Archive -LiteralPath '#{zip}' -DestinationPath '#{to}'") : system('/usr/bin/unzip', '-q', zip, '-d', to)
+  ok = WIN ? system({ 'PSModulePath' => nil }, 'powershell.exe', '-NoProfile', '-Command', "Expand-Archive -LiteralPath '#{zip}' -DestinationPath '#{to}'") : system('/usr/bin/unzip', '-q', zip, '-d', to)
   abort 'could not unpack the download' unless ok
   File.join(to, 'zero-g-academy')
 end
