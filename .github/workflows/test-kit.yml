@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  ZGA_NO_UPDATE: '1' # test the download in this commit; the update has a test of its own
 jobs:
   windows:
     runs-on: windows-latest
@@ -16,6 +18,9 @@ jobs:
       - name: Unpack the download
         shell: pwsh
         run: Expand-Archive zero-g-academy.zip -DestinationPath "$env:RUNNER_TEMP\kit"
+      - name: An older copy updates itself
+        shell: pwsh
+        run: ruby tests/update_test.rb .
       - name: Launcher checks this computer and installs Claude Code
         shell: cmd
         env: { ZGA_YES: '1', ZGA_CHECK: '1' }
@@ -58,6 +63,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack the download
         run: unzip -q zero-g-academy.zip -d "$RUNNER_TEMP/kit"
+      - name: An older copy updates itself
+        run: /usr/bin/ruby tests/update_test.rb .
       - name: Launcher checks this computer and installs Claude Code
         run: ZGA_YES=1 sh "$RUNNER_TEMP/kit/zero-g-academy/Start Zero-G Academy (Mac).command" --check
       - name: Start the stand-in model and the game

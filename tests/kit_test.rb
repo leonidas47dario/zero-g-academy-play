@@ -226,6 +226,33 @@ ws.type("\x03"); sleep 0.6; ws.type("\x03")
 check('claude exits and your shell is back', ws.wait(30) { JSON.parse(http('GET', '/api/shell', head: C).body)['idle'] == true })
 ws.close
 sleep 1
+
+# ---------------------------------------------------------------- Free Mode: a folder of the player's own
+require 'tmpdir'
+check('Free Mode: the state says it is there', state['free'] == true, state)
+check('Free Mode: the whole disk is refused', http('POST', '/api/free', head: C, body: { dir: WIN ? 'C:\\' : '/' }).code == '409')
+check('Free Mode: the whole home folder is refused', http('POST', '/api/free', head: C, body: { dir: '~' }).code == '409')
+check('Free Mode: the game\'s own folder is refused', http('POST', '/api/free', head: C, body: { dir: WORKDIR }).code == '409')
+check('Free Mode: a path that is not whole is refused', http('POST', '/api/free', head: C, body: { dir: 'Documents' }).code == '409')
+Dir.mktmpdir('zga-free-') do |own|
+  File.write(File.join(own, 'notes.txt'), "my own notes\n")
+  r = http('POST', '/api/free', head: C, body: { dir: own, continue: false })
+  j = JSON.parse(r.body) rescue {}
+  check('Free Mode: a folder of your own opens', r.code == '200' && j['launch'].to_s.start_with?('claude --settings '), r.body)
+  sfile = j['launch'].to_s[/--settings '(.+)'\z/, 1].to_s.gsub("''", "'")
+  fs = (JSON.parse(File.read(sfile)) rescue {})
+  check('Free Mode: its settings only wire the arena', fs.keys.sort == %w[$schema hooks statusLine] && fs.dig('hooks', 'Stop', 0, 'hooks', 0, 'url').to_s.include?("127.0.0.1:#{U.port}/hook"), fs.keys)
+  check('Free Mode: the game writes nothing into your folder', Dir.children(own) == ['notes.txt'], Dir.children(own))
+  fw = WS.new('/api/live?cols=110&rows=32', cookie)
+  check('Free Mode: the terminal connects', fw.open?)
+  check('Free Mode: your shell starts in your folder', fw.wait(30) { fw.text.include?(File.basename(own)) }, fw.text[-400..-1])
+  check('Free Mode: the page hears about your files', fw.wait(10) { fw.of('files').any? { |m| (m['all'] || []) == ['notes.txt'] } }, fw.of('files').last)
+  fw.close
+  sleep 1
+  r = http('POST', '/api/mission', head: C, body: { id: '1.1', files: { 'sales_q3.csv' => "a,b\n" }, setup: [] })
+  check('Free Mode: a mission afterwards uses the practice folder again', r.code == '200' && File.file?(File.join(WORKDIR, 'sales_q3.csv')) && Dir.children(own) == ['notes.txt'], r.body)
+end
+
 puts
 puts $fail.zero? ? 'ALL PASSED' : "#{$fail} FAILED"
 exit($fail.zero? ? 0 : 1)

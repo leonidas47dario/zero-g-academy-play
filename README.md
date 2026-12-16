@@ -17,6 +17,8 @@ In Live Mode each mission runs on the real Claude Code, in a terminal next to th
 
 The launcher checks your computer, offers Anthropic's official Claude Code installer if Claude Code is missing (only with your yes), tells you about Git (optional), and opens the game. You sign in to Claude Code yourself. Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account, and live missions use your plan.
 
+The download updates itself: each time you start it, the launcher checks this site for a newer version and installs it first.
+
 ## Report a problem
 
 The **⚑ Report** button in the game sends a picture of the screen and a short game log to the people who build it, after you see both and press Send.

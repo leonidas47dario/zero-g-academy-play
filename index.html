@@ -662,6 +662,38 @@ button.coach-k:hover { color: var(--cyan); }
 .mv-plan p { margin: 0 0 4px; }
 .mv-opt { min-width: 0; } .mv-opt span { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .obj-btns { display: flex; gap: 6px; flex: none; }
+
+/* ---------- Free Mode */
+.free-entry { display: flex; align-items: center; gap: 16px; width: 100%; margin-top: 18px; padding: 12px 18px; text-align: left; border-radius: 8px; border: 1px solid rgba(217, 119, 87, 0.55);
+  background: linear-gradient(100deg, rgba(217, 119, 87, 0.16), rgba(10, 20, 40, 0.6) 60%); transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.free-entry:hover { transform: translateY(-2px); border-color: var(--claude); box-shadow: 0 0 26px rgba(217, 119, 87, 0.25); }
+.free-entry .m-art { width: 96px; height: 60px; flex: none; margin: 0; border-radius: 6px; }
+.free-entry .m-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fe-text { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.fe-text small { font: 600 10px var(--mono); letter-spacing: 0.2em; color: var(--claude); }
+.fe-text b { font-size: 17px; }
+.fe-text small.n { color: var(--muted); letter-spacing: 0.06em; }
+.fe-go { font-size: 22px; color: var(--claude); }
+.map.free .panel-glass { width: min(860px, 100%); }
+.map.free p { max-width: 70ch; }
+.map.free h3 { font: 600 12px var(--mono); letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin: 22px 0 8px; }
+.free-pick { display: flex; gap: 8px; margin: 14px 0 8px; }
+.free-path { flex: 1; min-width: 0; padding: 10px 12px; font: 14px var(--mono); color: var(--text); background: rgba(3, 8, 16, 0.7); border: 1px solid var(--line2); border-radius: 6px; }
+.free-path:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.free-recent { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.free-recent small { font: 600 10px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; margin-right: 4px; }
+.free-recent .hbtn { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
+.free-warn { margin: 14px 0 4px; padding: 10px 12px; border-left: 3px solid var(--amber); background: rgba(255, 200, 87, 0.07); border-radius: 4px; font-size: 14px; color: var(--muted); }
+.free-warn b { color: var(--amber); }
+.free-warn code { font-family: var(--mono); color: var(--text); }
+.free-deck { display: grid; gap: 8px; }
+.fd-group { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: baseline; }
+.fd-group > b { font: 600 11px var(--mono); letter-spacing: 0.1em; color: var(--cyan); text-transform: uppercase; }
+.fd-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-cards .chip { color: var(--text); text-transform: none; letter-spacing: 0.02em; font-size: 11px; }
+.fd-cards .chip.locked { color: var(--dim); border-style: dashed; }
+.free-groups { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.free-groups .hbtn[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: rgba(70, 227, 255, 0.12); }
 </style></head><body><a class="skip" href="#screen">Skip to content</a><div id="bg" aria-hidden="true"></div><header id="topbar" class="topbar"></header><main id="screen" tabindex="-1"></main>
 <script>
 /* Zero-G Academy: small shared helpers. Classic script (works from file://). */
@@ -846,7 +878,8 @@ ZGA.report = (function () {
     try { shot = await R.shoot(); } catch (e) { try { shot = await arenaOnly(); } catch (e2) { shot = null; } }
     let kind = 'bug';
     const text = h('textarea', { class: 'rp-text', rows: 4, maxlength: 2000, placeholder: 'What happened, or what bothered you? One line is enough. (Optional)' });
-    const withShot = h('input', { type: 'checkbox', id: 'rp-shot' }); withShot.checked = !!shot;
+    const own = document.body.dataset.view === 'free'; // Free Mode: the screen shows your own files and work
+    const withShot = h('input', { type: 'checkbox', id: 'rp-shot' }); withShot.checked = !!shot && !own;
     const withLog = h('input', { type: 'checkbox', id: 'rp-log' }); withLog.checked = true;
     const term = terminal(), withTerm = h('input', { type: 'checkbox', id: 'rp-term' }); withTerm.checked = false;
     const info = where();
@@ -879,6 +912,7 @@ ZGA.report = (function () {
     };
     const close = modal('Report a problem', [
       h('p', {}, 'Thank you. This goes to the people who build the game. You see everything that is sent.'),
+      own ? h('p', { class: 'note' }, 'You are in Free Mode, so the picture shows your own work. It is not sent unless you tick it.') : null,
       kinds, text,
       h('div', { class: 'rp-grid' },
         h('div', {}, h('label', { for: 'rp-shot', class: 'check' }, withShot, ' A picture of the screen'), shot ? h('img', { class: 'rp-shot', src: shot, alt: 'The picture that is sent' }) : h('p', { class: 'note' }, 'No picture could be taken here.')),
@@ -5684,6 +5718,7 @@ ZGA.cards = (function () {
     const c = item.card;
     if (this.isBusy) return;
     if (c.type === 'stance') { this.sfx('play'); this._burst(item.el); this.o.onStance(c.mode); return; }
+    if (c.type === 'command' && c.draft) { this.sfx('play'); this._burst(item.el); this.hover = -1; this.layout(); this.o.onTypeIn && this.o.onTypeIn(c.prompt); return; }
     if (c.type === 'command' && !c.slot) { this.sfx('play'); this._burst(item.el); this.hover = -1; this.layout(); this.o.onCommand(c.cmd); return; }
     const at = this._pos(item.el), typed = this.edited && !isOrder(c) && !c.line && c.id !== 'goal' ? this.draft : null;
     this._take(item);
@@ -6267,8 +6302,8 @@ ZGA.live = (function () {
     const shellIdle = async () => { try { return (await (await fetch('/api/shell')).json()).idle; } catch (e) { return true; } };
     async function launch() {
       await pause(400); for (let i = 0; i < 300 && !dead() && !st.claude && !(await shellIdle()); i++) await pause(200); // a command still running, such as claude mcp list, would swallow the keys
-      if (dead()) return; term.press('\x15'); st.cmd = 'claude'; term.paste('claude'); await pause(250); if (dead()) return; term.press('\r'); awaitStart(); }
-    const INTERACTIVE = /^claude(\s+(--resume|-r|--continue|-c|--worktree|-w|--chrome|--teleport|--name|-n)\b[^|]*)?$/, HEADLESS = /\bclaude\b.*\s(-p|--print)\b/;
+      if (dead()) return; const cmd = m.launch || 'claude'; term.press('\x15'); st.cmd = cmd; term.paste(cmd); await pause(250); if (dead()) return; term.press('\r'); awaitStart(); }
+    const INTERACTIVE = /^claude(\s+(--resume|-r|--continue|-c|--worktree|-w|--chrome|--teleport|--name|-n|--settings)\b[^|]*)?$/, HEADLESS = /\bclaude\b.*\s(-p|--print)\b/;
     /** The next step is being set up (files, a wider terminal, a new session): a card played now waits for it. */
     async function ready() { for (let i = 0; st.advancing && i < 200 && !dead(); i++) await pause(100); return !dead(); }
     async function send(text) {
@@ -6277,8 +6312,9 @@ ZGA.live = (function () {
       if (asking) return transmit(['Claude is waiting for your answer first. Use its card, or answer in the terminal.']);
       if (guarded(text)) return;
       await closeDialog(); if (dead()) return;
+      if (m.free && /^claude\b/.test(text) && st.claude) return transmit(['Claude is already running in this terminal. Type /exit first if you want a fresh start.']);
       if (/^(claude|cat)\b/.test(text) && (st.claude || st.view)) { if (!(await leave())) return; }
-      if (!st.claude && !ph().shell) return transmit(['Claude Code is not running in the terminal. Type claude and press Enter, then try again.']);
+      if (!st.claude && !ph().shell && !(m.free && /^claude\b/.test(text))) return transmit(['Claude Code is not running in the terminal. Type claude and press Enter, then try again.']);
       if (table.hasStaged()) table.fire();
       term.input.value = ''; sfx('send');
       term.press('\x15'); st.cmd = text; st.stale = false; st.saw = false; st.headless = !st.claude && HEADLESS.test(text); // clear anything half typed
@@ -6290,6 +6326,16 @@ ZGA.live = (function () {
       } else if (!st.claude && INTERACTIVE.test(text)) awaitStart();
       else if (st.headless) { table.busy(true); clearTimeout(waitSubmit); waitSubmit = setTimeout(() => { if (!dead() && st.headless && !st.working) { st.headless = false; done(); } }, 30000); }
       else setTimeout(() => { if (!dead() && !st.working) table.recall(); }, 900);
+    }
+    /** Free Mode: a command that needs your words. The card types it, you finish the line and press Enter. */
+    async function draft(text) {
+      if (!(await ready())) return;
+      if (!st.claude) return transmit(['That is a Claude Code command. Start Claude first.']);
+      if (asking) return transmit(['Claude is waiting for your answer first. Use its card, or answer in the terminal.']);
+      if (st.working && !/^\/btw\b/.test(text)) return transmit(['Claude is busy. Wait for it to finish, then play that card.']);
+      await closeDialog(); if (dead()) return;
+      term.press('\x15'); term.paste(text); term.focus();
+      if (!ses.drafted) { ses.drafted = true; transmit(['Finish the line in the terminal, then press Enter.']); }
     }
     async function command(cmd) {
       if (cmd[0] !== '/') return send(cmd); // a card for your own shell, such as claude agents
@@ -6329,6 +6375,7 @@ ZGA.live = (function () {
         const screen = term.lines().join(' ').replace(/\s+/g, ' ');
         if (/command not found: claude|claude: (command )?not found|The term 'claude' is not recognized/i.test(screen)) { clearInterval(startTimer); tell('none', 'This computer does not have Claude Code yet. Paste this in the terminal and press Enter, then play Start Claude again: ' + (L.os() === 'windows' ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash')); table.recall(); }
         // Trust is the player's call: explained here, answered in the terminal, never a button.
+        else if (/trust this folder/i.test(screen) && m.free) tell('trust', ['Claude Code asks if you trust this folder. It is your own folder: if you trust it, Claude Code also uses the settings, hooks and tools inside it.', 'Read the question and answer it in the terminal.'])
         else if (/trust this folder/i.test(screen)) tell('trust', ['Claude Code asks if you trust this folder. Read it: this is your practice folder, made by this game.', 'The hooks it mentions are how the arena sees what Claude does. They only talk to this game, on this computer. To continue, press the down arrow, then Enter.']);
         else if (/Claude can use Chrome through its extension/i.test(screen)) tell('chromeintro', 'Claude Code explains how it uses your browser: it asks before it opens, clicks or types on a site. Read it, then press Enter.');
         else if (/Claude in Chrome extension detected/i.test(screen)) tell('chrome', ['Claude Code found the Claude in Chrome extension in your Chrome, and asks if it may use your browser.', 'You do not need it here. Press Enter to keep browser tools off. A later mission connects your browser with its own card.']);
@@ -6588,11 +6635,12 @@ ZGA.live = (function () {
     async function skip() { if (st.advancing || !ph().optional) return; ses.skipped = (ses.skipped || 0) + 1; st.advancing = true; if (asking) { term.press('\x1b'); } else if (st.working) term.press('\x1b'); await pause(500); st.working = false; st.decisions = []; table.busy(false); table.spent = null; await cx.advance(); if (!ses.finished) await enter(); st.advancing = false; }
 
     /* ---------- files on disk */
-    function crates() { act(async () => { Object.keys(ses.files).filter(crate).forEach((f) => { if (!W3.has(f)) W3.addFile(f, true); }); }); }
+    function crates() { if (m.free) return; act(async () => { Object.keys(ses.files).filter(crate).forEach((f) => { if (!W3.has(f)) W3.addFile(f, true); }); }); }
     function files(msg) {
       const first = !st.synced; st.synced = true;
       Object.entries(msg.files).forEach(([f, t]) => { ses.files[f] = t; cx.refreshFile(f); });
       Object.keys(ses.files).filter((f) => !msg.all.includes(f)).forEach((f) => { delete ses.files[f]; cx.dropFile(f); });
+      if (m.free) { if (!first) { const changed = Object.keys(msg.files).filter(crate); act(async () => changed.forEach((f) => { if (!W3.has(f)) W3.addFile(f, true); })); } return; } // your own folder: a crate for each file that changes
       if (!first) setTimeout(crates, 900);
       if (!first) check('files');
     }
@@ -6620,7 +6668,7 @@ ZGA.live = (function () {
     }
     async function start() {
       term.overlay(null); st.claude = false; st.synced = false; tasks.length = 0;
-      try { await post('/api/mission', { id: m.id, files: seed, setup: m.setup || [] }); if (dead()) return; if (ph().put) await post('/api/put', { files: ph().put }); if (!(await term.connect(on))) throw new Error('The terminal did not open. Is the Live Mode window still running?'); }
+      try { if (!m.free) await post('/api/mission', { id: m.id, files: seed, setup: m.setup || [] }); if (dead()) return; if (ph().put) await post('/api/put', { files: ph().put }); if (!(await term.connect(on))) throw new Error('The terminal did not open. Is the Live Mode window still running?'); }
       catch (e) { if (!dead()) { term.setState('○ offline'); term.overlay([h('p', {}, e.message), h('button', { class: 'btn primary', onclick: () => start() }, 'Try again')]); } return; }
       term.setState('○ your shell');
       if (ph().shell) return;
@@ -6637,7 +6685,7 @@ ZGA.live = (function () {
       st.sawKey = null;
       if (st.stale) { st.stale = hit; return; } if (hit) { st.saw = true; setTimeout(() => check('see'), 1100); } }, 400);
 
-    return { start, send, command, stance, cycle, interrupt, skip, desk: () => post('/api/desk', {}), restore: (f) => post('/api/put', { files: f }), get working() { return st.working; }, get files() { return ses.files; }, get claude() { return st.claude; }, term,
+    return { start, send, command, draft, stance, cycle, interrupt, skip, desk: () => post('/api/desk', {}), restore: (f) => post('/api/put', { files: f }), get working() { return st.working; }, get files() { return ses.files; }, get claude() { return st.claude; }, term,
       stop() { clearInterval(pollTimer); clearInterval(startTimer); clearInterval(modeTimer); clearTimeout(waitSubmit); term.destroy(); } };
   };
 
@@ -7481,6 +7529,80 @@ ZGA.live = (function () {
 })();
 </script>
 <script>
+/* Zero-G Academy: Free Mode. Your own Claude Code, in a folder of yours, for your own work, with the cards you have earned.
+ * Only cards that mean the same thing in any project are here: permission modes and slash commands. Mission orders,
+ * skills, hooks and agents are written for the training shop, so they stay in the missions; in your own work you
+ * type the prompt yourself. Claude's own moves still appear in the arena, as they do in the missions.
+ * Each entry names the mission cards that unlock it (`from`). `card` is a catalog id, or a card of its own for a
+ * command that needs your words: the game types the command and you finish the line (`draft`). */
+window.ZGA = window.ZGA || {};
+
+ZGA.free = (function () {
+  const D = 'https://code.claude.com/docs/en/';
+  /** A command you finish yourself: the card types it on the prompt line, you add your words and press Enter. */
+  const draft = (id, name, art, cmd, text, real, page) => ({ id, type: 'command', draft: true, prompt: cmd + ' ', name, art, cost: 0, text, real, src: D + (page || 'commands') });
+  /** A command that runs as it is. */
+  const run = (id, name, art, cmd, text, real, page) => ({ id, type: 'command', cmd, name, art, cost: 0, text, real, src: D + (page || 'commands') });
+
+  const GROUPS = [
+    { id: 'modes', name: 'Modes', cards: [
+      { from: ['manual'], card: 'manual' },
+      { from: ['accept'], card: 'accept' },
+      { from: ['plan'], card: 'plan' },
+      { from: ['auto'], card: 'auto' },
+    ] },
+    { id: 'context', name: 'Context', cards: [
+      { from: ['cContext'], card: 'cContext' },
+      { from: ['cCompact', 'c-plain'], card: 'cCompact' },
+      { from: ['c-focus'], card: draft('f-focus', 'Compact with Focus', 'compact', '/compact', 'Summarize the chat. You say what must survive.', '/compact with your own words after it. They tell the summary what to keep.') },
+      { from: ['cClear'], card: 'cClear' },
+      { from: ['cRewind'], card: 'cRewind' },
+      { from: ['cUsage'], card: 'cUsage' },
+    ] },
+    { id: 'session', name: 'Session', cards: [
+      // the game adds --settings, so that the arena sees this session too
+      { from: ['o-start', 'c-new', 'h-chat', 's-62-plain', 'c-same'], card: Object.assign(run('f-start', 'Start Claude', 'launch', 'claude', 'Start Claude Code here again, after /exit.', 'claude starts an interactive session in this folder.', 'cli-reference'), { start: true }) },
+      { from: ['cBtw'], card: draft('f-btw', 'Side Question', 'btw', '/btw', 'Ask without adding to the conversation.', '/btw answers a side question without adding it to the conversation.') },
+      { from: ['cRename'], card: draft('f-rename', 'Name the Session', 'rename', '/rename', 'Label it, so you can find it later.', '/rename names the current session. /resume and claude --resume find it by that name.') },
+      { from: ['c-branch', 'c-64-br'], card: draft('f-branch', 'Branch Off', 'branch', '/branch', 'Copy this conversation and try another direction.', '/branch copies the conversation. The original is kept.', 'sessions') },
+      { from: ['c-65-recap'], card: run('f-recap', 'Where Were We?', 'recap', '/recap', 'One line about this session.', '/recap sums up the session in one line.') },
+      { from: ['c-72-diff'], card: run('f-diff', 'What Changed?', 'diffView', '/diff', 'Every change since the last saved version.', '/diff shows the changes in your project that are not committed yet. It needs a git repository.') },
+      { from: ['c-65-add', 'l-65-add'], card: draft('f-adddir', 'Open Another Door', 'addDir', '/add-dir', 'One more folder, and only that one.', '/add-dir gives this session access to one more folder. Name one folder, never your whole home folder.') },
+      { from: ['cHelp', 'c-75-help'], card: 'cHelp' },
+    ] },
+    { id: 'memory', name: 'Memory & rules', cards: [
+      { from: ['cInit'], card: 'cInit' },
+      { from: ['cMemory'], card: 'cMemory' },
+      { from: ['cPermissions'], card: 'cPermissions' },
+      { from: ['cHooks'], card: 'cHooks' },
+      { from: ['k-75-conf'], card: draft('f-config', 'Change a Setting', 'setting', '/update-config', 'Say the rule in plain words. Claude writes the setting.', '/update-config turns a plain request into a Claude Code setting, such as a permission rule or a hook.', 'settings') },
+    ] },
+    { id: 'tools', name: 'Tools & engine', cards: [
+      { from: ['cMcp'], card: 'cMcp' },
+      { from: ['c-75-skills'], card: run('f-skills', 'Skill List', 'skillTool', '/skills', 'All your skills.', '/skills lists the skills you can use.', 'skills') },
+      { from: ['c-plugin', 'l-34-plugin'], card: run('f-plugin', 'Plugin Browser', 'plugin', '/plugin', 'Find, add and switch off plugins.', '/plugin opens the plugin browser: marketplaces, installed plugins and errors.', 'plugins') },
+      { from: ['c-model'], card: run('f-model', 'Choose the Engine', 'model', '/model', 'Pick the model for this session.', '/model shows the models your account can use and switches between them.', 'model-config') },
+      { from: ['c-high', 'c-low', 'l-52-eff'], card: run('f-effort', 'Effort', 'effort', '/effort', 'How hard Claude thinks before it answers.', '/effort sets the effort level for models that support it.', 'model-config') },
+      { from: ['c-style', 'l-52-style', 'l-52-conc'], card: run('f-style', 'Change the Voice', 'style', '/output-style', 'How Claude writes its answers.', '/output-style switches how Claude writes, for example more explanation.', 'output-styles') },
+    ] },
+    { id: 'auto', name: 'Automation', cards: [
+      { from: ['x-loop', 'x-loopwk', 'l-44-loop', 'x5-loop'], card: draft('f-loop', 'Repeat', 'loop', '/loop', 'Run a prompt again and again while this session is open.', '/loop repeats a prompt on an interval, such as /loop 10m, while the session stays open.', 'scheduled-tasks') },
+      { from: ['x-goal', 'x5-goal'], card: draft('f-goal', 'Checkable Goal', 'goalCmd', '/goal', 'Claude keeps working until the goal is met.', '/goal sets a condition. Claude keeps going until it is true. Make it something that can be checked.') },
+      { from: ['x-sched', 'x-sched5', 'x5-cloud', 'a-63-cloud'], card: draft('f-sched', 'Cloud Schedule', 'schedule', '/schedule', 'Runs in the cloud on a timetable, even with your computer off.', '/schedule creates a scheduled task that runs in the cloud.', 'scheduled-tasks') },
+    ] },
+  ];
+
+  /** The deck for a player: each group with the cards they have and how many are still to find. */
+  function deck(has, resolve) {
+    return GROUPS.map((g) => {
+      const open = g.cards.filter((e) => e.from.some(has));
+      return { id: g.id, name: g.name, cards: open.map((e) => resolve(e.card)), locked: g.cards.length - open.length, total: g.cards.length };
+    });
+  }
+  return { GROUPS, deck };
+})();
+</script>
+<script>
 /* Zero-G Academy: app shell, screens, HUD, mission runner, slash commands and save data. */
 (function () {
   const { h, wait, stats } = ZGA.util;
@@ -7496,7 +7618,8 @@ ZGA.live = (function () {
     return p && typeof p === 'object' && Number.isFinite(p.xp) && p.xp >= 0 && p.done && typeof p.done === 'object' &&
       Object.entries(p.done).every(([id, d]) => C.missions.some((m) => m.id === id) && d && Number.isFinite(d.xp) && Number.isFinite(d.stars)) &&
       (!p.cards || (Array.isArray(p.cards) && p.cards.every((c) => typeof c === 'string' && c.length < 40))) &&
-      (!p.rules || (Array.isArray(p.rules) && p.rules.every((r) => typeof r === 'string' && r.length < 200)));
+      (!p.rules || (Array.isArray(p.rules) && p.rules.every((r) => typeof r === 'string' && r.length < 200))) &&
+      (!p.recent || (Array.isArray(p.recent) && p.recent.length <= 5 && p.recent.every((r) => typeof r === 'string' && r.length < 400)));
   }
   function loadSave() {
     try { const p = JSON.parse(localStorage.getItem(KEY)); if (validSave(p)) return Object.assign(freshSave(), p); } catch (e) { /* unavailable */ }
@@ -7707,6 +7830,7 @@ ZGA.live = (function () {
   }
   function dropBg() { if (S.bgWorld) { S.bgWorld.dispose(); S.bgWorld = null; } bg.className = ''; }
   function go(view, arg) {
+    if (S.ses && S.ses.leaving && !S.ses.leaving(() => { S.ses.leaving = null; go(view, arg); })) return;
     closeMenu(); [...modals].forEach((drop) => drop());
     if (S.ses) { S.ses.dead = true; if (S.ses.cleanup) S.ses.cleanup(); S.ses = null; }
     if (S.world) { S.world.dispose(); S.world = null; }
@@ -7719,6 +7843,7 @@ ZGA.live = (function () {
     else if (view === 'map') mapScreen(arg);
     else if (view === 'mission') { const mm = C.missions.find((x) => x.id === arg); S.chapter = mm.ch; if (mm.real) realLaunchScreen(mm); else missionScreen(arg); }
     else if (view === 'hangar') hangarScreen();
+    else if (view === 'free') { if (arg && arg.m) missionScreen(arg.m); else freeScreen(); }
     screen.focus({ preventScroll: true });
   }
 
@@ -7767,9 +7892,78 @@ ZGA.live = (function () {
       h('div', { class: 'panel-glass' },
         h('div', { class: 'kicker' }, 'MISSION MAP'),
         h('div', { class: 'chtabs', role: 'group', 'aria-label': 'Chapters' }, tabs),
+        freeEntry(),
         title, sub, grid,
         h('p', { class: 'stamp' }, CC.stamp + ' · ' + CC.level))));
     draw(sel);
+  }
+
+  /* ================================================================ Free Mode: your own work, with the cards you have earned */
+  const hasCard = (id) => !!S.save.all || S.save.cards.includes(id);
+  const freeDeck = () => ZGA.free.deck(hasCard, (c) => (typeof c === 'string' ? K.get(c) : c));
+  const count = (d, k) => d.reduce((a, g) => a + (k ? g[k] : g.cards.length), 0);
+  function freeEntry() {
+    const d = freeDeck();
+    return h('button', { class: 'free-entry', onclick: () => { sfx('click'); go('free'); }, 'aria-label': `Free Mode: your own work with your own Claude Code. ${count(d)} of ${count(d, 'total')} cards.` },
+      h('span', { class: 'm-art', 'aria-hidden': 'true' }, h('img', { src: ZGA.cardArt('launch'), alt: '', draggable: 'false' })),
+      h('span', { class: 'fe-text' }, h('small', {}, 'FREE MODE'), h('b', {}, 'Your own work, with the cards you have earned'),
+        h('small', { class: 'n' }, `${count(d)} of ${count(d, 'total')} cards` + (liveOn() ? ' · your own Claude Code, in a folder of yours' : ' · needs Live Mode'))),
+      h('span', { class: 'fe-go', 'aria-hidden': 'true' }, '▸'));
+  }
+  function freeScreen() {
+    const d = freeDeck(), n = count(d);
+    const back = h('button', { class: 'btn ghost', onclick: () => go('map') }, '← Map');
+    const panel = h('div', { class: 'panel-glass' }, h('div', { class: 'kicker' }, 'FREE MODE'), h('h1', {}, 'Your own work'));
+    screen.append(h('section', { class: 'map free' }, panel));
+    const deckView = h('div', { class: 'free-deck' }, d.map((g) => h('div', { class: 'fd-group' }, h('b', {}, g.name),
+      h('span', { class: 'fd-cards' }, g.cards.map((c) => h('span', { class: 'chip' }, c.name)), g.locked ? h('span', { class: 'chip locked' }, `${g.locked} more to find`) : null))));
+    if (!liveOn()) {
+      panel.append(h('p', {}, 'Free Mode is Claude Code for your real work: a folder of yours, your own account, and the cards you have earned in the missions. It needs the game on your own computer, next to a real terminal.'), deckView,
+        h('div', { class: 'row' }, live.available ? h('button', { class: 'btn primary', onclick: () => { S.save.live = true; persist(); go('free'); } }, 'Switch to Live Mode') : h('button', { class: 'btn primary', onclick: openLive }, 'Get Live Mode'), back));
+      return;
+    }
+    if (!live.state.free) { panel.append(h('p', {}, 'This copy of the game is older than Free Mode. Download it again to get it.'), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: openLive }, 'Get the new version'), back)); return; }
+    if (!n) { panel.append(h('p', {}, 'Your Free Mode deck is empty. Its cards come from the missions: finish mission 1.2 to earn the first ones.'), deckView, h('div', { class: 'row' }, back)); return; }
+    S.save.recent = S.save.recent || [];
+    const path = h('input', { class: 'free-path', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: '~/Documents/my-project', value: S.save.recent[0] || '', 'aria-label': 'The folder to work in' });
+    const status = h('p', { class: 'note', role: 'status' });
+    const cont = h('input', { type: 'checkbox', id: 'free-cont' }), canCont = ['c-continue', 'c-cont43'].some(hasCard);
+    let picking = false;
+    const pick = h('button', { class: 'btn', onclick: async () => {
+      if (picking) return; picking = true; sfx('click'); status.textContent = 'A folder window is open. It may be behind this browser window.';
+      try { const j = await (await fetch('/api/pick', { method: 'POST' })).json(); if (j.dir) path.value = j.dir; status.textContent = ''; }
+      catch (e) { status.textContent = 'The folder window did not open. Type the path instead.'; }
+      picking = false; path.focus();
+    } }, 'Choose a folder…');
+    const launch = async () => {
+      status.textContent = 'Opening the folder…';
+      try {
+        const r = await fetch('/api/free', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dir: path.value, continue: cont.checked }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'The Live Mode window did not answer. Is it still running?');
+        S.save.recent = [j.show].concat(S.save.recent.filter((x) => x !== j.show)).slice(0, 5); persist(); sfx('success');
+        go('free', { m: freeMission(j, d) });
+      } catch (e) { status.textContent = e.message; }
+    };
+    path.addEventListener('keydown', (e) => { if (e.key === 'Enter') launch(); });
+    panel.append(...[
+      h('p', {}, 'Claude Code for your real work. Pick a folder of yours: Claude works there with your own account, your own CLAUDE.md, settings and plugins, and the cards you have earned.'),
+      h('div', { class: 'free-pick' }, path, pick),
+      S.save.recent.length ? h('div', { class: 'free-recent' }, h('small', {}, 'Recent'), S.save.recent.map((f) => h('button', { class: 'hbtn small', onclick: () => { path.value = f; path.focus(); } }, f))) : null,
+      canCont ? h('label', { for: 'free-cont', class: 'check' }, cont, ' Pick up the last conversation in this folder (claude --continue)') : null,
+      h('div', { class: 'free-warn' }, h('b', {}, 'This is real. '), 'Claude reads and changes your real files here, as far as your permission mode lets it. Nothing is reset or archived, and the game writes nothing into your folder. It starts Claude with ', h('code', {}, 'claude --settings'), ' and a file in ~/zero-g-academy, so the arena can see what Claude does.'),
+      h('h3', {}, `Your deck · ${n} of ${count(d, 'total')} cards`), deckView,
+      status,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: launch }, 'Launch ▸'), back)].filter(Boolean));
+    path.focus();
+  }
+  /** A Free Mode session is a live session with one open-ended step and no finish line. */
+  function freeMission(j, deck) {
+    const groups = deck.filter((g) => g.cards.length).map((g) => Object.assign({}, g, { cards: g.cards.map((c) => (c.start ? Object.assign({}, c, { cmd: j.launch }) : c)) }));
+    return { id: 'free', free: true, live: true, title: 'Free Mode', ch: currentChapter(), files: {}, mode: 'default', launch: j.launch, folder: j.show, groups, tour: [], introduces: [],
+      hint: 'Type in the terminal, as you would anywhere. A card runs its real command. A card with words, such as Side Question, types the command and waits for you to finish the line.',
+      nova: ['Free flight, Pilot. This is ' + j.name + ': your own folder, your own files. Nothing here is practice.', 'Type what you need in the terminal, or play a card. Each card does exactly what its command does.'],
+      phases: [{ objective: 'Your own work in ' + j.show + '.', hand: groups[0].cards }] };
   }
 
   /* ================================================================ hangar (asset gallery) */
@@ -7810,7 +8004,7 @@ ZGA.live = (function () {
 
   /* ================================================================ mission */
   function missionScreen(id) {
-    const m0 = C.missions.find((x) => x.id === id), m = (liveOn() && live.version(m0)) || m0;
+    const m0 = typeof id === 'object' ? id : C.missions.find((x) => x.id === id), m = m0.free ? m0 : (liveOn() && live.version(m0)) || m0;
     const idx = C.missions.indexOf(m0);
     const ses = (S.ses = {
       m, files: Object.assign({}, m.files), decisions: {}, mode: 'default', busy: false, finished: false, dead: false, interrupted: false,
@@ -7830,8 +8024,15 @@ ZGA.live = (function () {
     const objText = h('span', {}, ph().objective), objStep = h('span', { class: 'obj-step' });
     const showObjective = () => { ZGA.report.note('step', m.id + (m.live ? ' live' : '') + ' step ' + (ses.phase + 1) + ': ' + ph().objective); objText.textContent = ph().objective; objStep.textContent = phases.length > 1 ? `STEP ${Math.min(ses.phase + 1, phases.length)} OF ${phases.length}` : ''; skipBtn.hidden = !(m.live && ph().optional); skipBtn.title = ph().optional || ''; };
     const objective = h('div', { class: 'hud-obj' },
-      h('div', { class: 'obj-head' }, h('div', { class: 'hud-k' }, 'MISSION ' + m.id + ' · ' + m.title, ' ', objStep), h('span', { class: 'obj-btns' }, skipBtn, hintBtn)),
-      h('p', { class: 'obj-text' }, h('span', { class: 'obj-mark', 'aria-hidden': 'true' }, '◆'), ' ', objText));
+      h('div', { class: 'obj-head' }, h('div', { class: 'hud-k' }, m.free ? 'FREE MODE' : 'MISSION ' + m.id + ' · ' + m.title, ' ', objStep), h('span', { class: 'obj-btns' }, skipBtn, hintBtn)),
+      h('p', { class: 'obj-text' }, h('span', { class: 'obj-mark', 'aria-hidden': 'true' }, '◆'), ' ', objText),
+      m.free ? freeTabs() : null);
+    /** Free Mode: one group of cards in the hand at a time. */
+    function freeTabs() {
+      ses.group = 0;
+      const tabs = m.groups.map((g, i) => h('button', { class: 'hbtn small', 'aria-pressed': String(i === 0), onclick: () => { if (ses.group === i) return; sfx('click'); ses.group = i; tabs.forEach((t, k) => t.setAttribute('aria-pressed', String(k === i))); table.deal(g.cards); } }, g.name));
+      return h('div', { class: 'free-groups', role: 'group', 'aria-label': 'Card groups' }, tabs);
+    }
     showObjective();
     const novaText = h('div', { class: 'nova-text', 'aria-hidden': 'true' });
     const novaLive = h('div', { class: 'sr-only', 'aria-live': 'polite' });
@@ -7841,10 +8042,10 @@ ZGA.live = (function () {
       h('div', { class: 'nova-body' }, h('div', { class: 'hud-k' }, 'INCOMING · CAPT. NOVA'), novaText, novaLive, h('div', { class: 'row' }, novaNext)));
     const termBtn = h('button', { class: 'hbtn', 'aria-pressed': 'true', title: 'Show or hide the terminal', onclick: () => { sfx('click'); S.save.term = layout.classList.contains('noterm'); persist(); showTerm(S.save.term); } }, '›_ Terminal');
     const tools = h('div', { class: 'hud hud-tools' },
-      h('button', { class: 'hbtn', title: 'Replay the briefing and tour', onclick: () => { if (!ses.touring && !ses.busy && !term.selecting) runTour(m.tour, true); } }, '? Tour'),
+      m.free ? null : h('button', { class: 'hbtn', title: 'Replay the briefing and tour', onclick: () => { if (!ses.touring && !ses.busy && !term.selecting) runTour(m.tour, true); } }, '? Tour'),
       termBtn,
       h('button', { class: 'hbtn', onclick: () => go('map') }, '✕ Map'));
-    const stampEl = h('div', { class: 'hud hud-stamp' }, m.live ? 'LIVE · your own Claude Code' : 'PRACTICE MODE · modelled on Claude Code v' + CC.version);
+    const stampEl = h('div', { class: 'hud hud-stamp' }, m.free ? 'FREE MODE · your own Claude Code, your own files' : m.live ? 'LIVE · your own Claude Code' : 'PRACTICE MODE · modelled on Claude Code v' + CC.version);
     const sayText = h('div', { class: 'say-text' });
     const sayEl = h('div', { class: 'hud-say', hidden: true, role: 'region', 'aria-label': 'Claude says' }, h('div', { class: 'hud-k' }, h('span', {}, '● CLAUDE'), h('button', { class: 'say-x', 'aria-label': 'Close', onclick: () => { sayEl.hidden = true; } }, '×')), sayText);
     const left = h('div', { class: 'hud hud-left' }, objective, sayEl, nova);
@@ -7884,13 +8085,14 @@ ZGA.live = (function () {
     /* ---------- the card table */
     const stageXY = (p) => { if (!p || !p.visible) return null; const r = stage.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; };
     const table = new K.Table(stage, {
-      sfx, live: !!m.live, wantStance: m.gate && m.gate.planMode ? 'plan' : ph().stance || null, stars: (!m.phases || m.live) && ((m.introduces || []).includes('tactics') || C.missions.slice(0, idx).some((x) => (x.introduces || []).includes('tactics'))),
+      sfx, live: !!m.live, wantStance: m.gate && m.gate.planMode ? 'plan' : ph().stance || null, stars: !m.free && (!m.phases || m.live) && ((m.introduces || []).includes('tactics') || C.missions.slice(0, idx).some((x) => (x.introduces || []).includes('tactics'))),
       claudeAt: () => stageXY(world && world.screenOf('claude')),
       onInspect: (c) => inspectCard(c),
       onStance: (mode) => wantMode(mode),
       onCycle: () => cycleMode(),
       onCommand: playCommand,
       onDraft: (t) => term.setDraft(t, false, true),
+      onTypeIn: (t) => L && L.draft(t),
       onLaunch: () => { const t = term.input.value.trim() || table.text().trim(); if (!t || (ses.busy && !ses.feedback)) return; term.input.value = ''; term._autosize(); term.history.push(t); submit(t); },
       onMove: (open) => world && world.lens(open ? -0.3 : 0.12, 0.16),
     });
@@ -7914,7 +8116,7 @@ ZGA.live = (function () {
     }
     let dealt = false;
     function dealHand() { if (dealt) return; dealt = true; dealPhase(); }
-    function dealPhase(quiet) { const list = ph().hand || m.hand || []; list.forEach((c) => discover(K.get(c).id)); table.o.wantStance = ph().stance || (m.gate && m.gate.planMode ? 'plan' : null); return table.deal(list, quiet); }
+    function dealPhase(quiet) { const list = m.free ? m.groups[ses.group || 0].cards : ph().hand || m.hand || []; if (!m.free) list.forEach((c) => discover(K.get(c).id)); table.o.wantStance = ph().stance || (m.gate && m.gate.planMode ? 'plan' : null); return table.deal(list, quiet); }
     /** Claude plays a card. Records it in the collection. */
     function move(cfg) { if (typeof cfg.card === 'string') discover(cfg.card); return table.move(cfg); }
     const copy = (b) => (b == null || typeof b === 'string' ? b : Array.isArray(b) ? b.map(copy) : b.cloneNode(true));
@@ -8055,7 +8257,7 @@ ZGA.live = (function () {
     /* ---------- staged arena: only what this mission needs, introduced by a guided tour */
     const missionIdx = C.missions.findIndex((x) => x.id === m.id);
     const known = new Set();
-    C.missions.slice(0, missionIdx).forEach((x) => (x.introduces || []).forEach((k) => known.add(k)));
+    (m.free ? C.missions.filter((x) => S.save.done[x.id]) : C.missions.slice(0, missionIdx)).forEach((x) => (x.introduces || []).forEach((k) => known.add(k)));
     const brandNew = (m.introduces || []).filter((k) => !known.has(k));
     const BASE = ['claude', 'files', 'hand', 'terminal', 'objective', 'moves', 'ctx', 'gate', 'stance', 'tactics'];
     if (m.uses) { const keep = new Set([...BASE, ...m.uses]); [...known].forEach((k) => keep.has(k) || known.delete(k)); } // later chapters show only what they use
@@ -8705,6 +8907,8 @@ ZGA.live = (function () {
 
     /* ---------- start */
     ses.cleanup = () => { offDoc(); table.destroy(); ses.tourCleanup && ses.tourCleanup(); L && L.stop(); };
+    // Free Mode: leaving closes the terminal, and with it Claude. Ask first while Claude is in the middle of something.
+    if (m.free) ses.leaving = (then) => { if (!L || !L.working) return true; modal('Leave Free Mode?', h('p', {}, 'Claude is still working. Leaving closes this terminal and stops it. The conversation is saved: claude --continue in the same folder picks it up.'), [{ label: 'Stay', cls: 'primary' }, { label: 'Leave', onclick: then }]); return false; };
     setMode(m.mode || 'default', true);
     setCtx(ses.ctx);
     if (ph().shell) setShell(true);
